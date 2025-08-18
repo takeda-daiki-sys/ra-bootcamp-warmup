@@ -1,0 +1,133 @@
+---
+title: "analyze"
+author: "Daiki Takeda"
+date: "2025-08-11"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
+
+## 図1
+```{r}
+library(tidyverse)
+library(ggplot2)
+df_analyze <- read_rds("/Users/daiki/Documents/東大/教材/3a/RAブートキャンプ/事前課題について/事前課題/01_docs/事前課題1/working directory/data/cleaned/df_cleaned.rds")
+  
+df_total <- 
+  df_analyze |>
+  group_by(year) |>
+  summarise(
+    prefecture = "SUM",
+    sum_number_absence = sum(number_absence),
+    sum_number_student = sum(number_student),
+    .groups = "drop"
+  )
+
+df_total |>
+  ggplot(aes(x = year, y = sum_number_absence)) +
+  geom_col(fill = "skyblue") +
+    labs(
+    title = "Figure 1"
+  )
+```
+## 図2
+```{r}
+df_total <- 
+  df_total |>
+  mutate(sum_absence_rate = sum_number_absence/sum_number_student)
+
+df_total |>
+  mutate(sum_absence_rate = sum_absence_rate*100) |>
+  ggplot(aes(x = year, y = sum_absence_rate)) +
+  geom_point(size = 3) +
+  geom_line(color = "black") +
+  geom_text(
+    aes(label = round(sum_absence_rate, 1)),   
+    vjust = -2,                          
+    size = 3
+  ) +
+  scale_x_continuous(breaks = seq(min(df_total$year), max(df_total$year), by = 1)) +
+  coord_cartesian(ylim = c(0, 10))+
+    labs(
+    title = "Figure 2"
+  )
+```
+## 図3
+```{r}
+scale_factor <- max(df_total$sum_number_absence) / max(df_total$sum_absence_rate)
+
+df_total |>
+  ggplot(aes(x = year)) +
+  geom_col(aes(y = sum_number_absence), fill = "skyblue") +
+  geom_line(aes(y = sum_absence_rate * scale_factor), color = "red", size = 1.2) +
+  geom_point(aes(y = sum_absence_rate * scale_factor), color = "red", size = 3) +
+  scale_y_continuous(
+    name = "Number of Absemce", 
+    sec.axis = sec_axis(~ . / scale_factor, name = "Rate of Absence (%)")  
+  ) +
+  scale_x_continuous(breaks = seq(min(df_total$year), max(df_total$year), by = 1)) +
+  labs(title = "Figure 3") 
+```
+## 図4
+```{r}
+df_2022 <- 
+  df_total |>
+  filter(year == 2022) |>
+  mutate(sum_absence_rate = sum_absence_rate * 100) 
+
+mean_rate <- mean(df_2022$sum_absence_rate, na.rm = TRUE)
+
+df_analyze |>
+  filter(year == 2022) |>
+  ggplot(aes(x = absence_rate*100)) +
+  geom_histogram(bins = 11, fill = "skyblue") +
+  geom_vline(xintercept = mean_rate, linetype = "dashed", color = "red", size = 1) +
+  labs(title = "Figure 4", x = "The Rate of Absence(%)", y = "The Number of Prefecture") 
+```
+## 図5
+```{r}
+df_analyze |>
+  filter(year == 2022) |>
+  mutate(
+    absence_rate = absence_rate * 100,
+    category = ifelse(prefecture == "新潟", "favorite", "others")  
+  ) |> 
+  ggplot(aes(
+    x = fct_reorder(prefecture, absence_rate, .desc = FALSE),
+    y = absence_rate,
+    fill = category
+  )) +
+  geom_col() +
+  coord_flip() +
+  scale_fill_manual(
+    values = c("favorite" = "pink", "others" = "grey"),
+    guide = "none"
+  ) +
+  labs(title = "Figure 5", x = "Rate of Absence", y = "Prefecture") +
+  theme_minimal() +
+  theme(text = element_text(family = "Hiragino Sans", size = 5)) 
+```
+## 解釈
+図4をみると双峰型で、単一ではなく、複数の要因が関係していると考えられる。例えば、都市部では過度な競争、地方圏では家父長村の残存などによる教育における息苦しさが要因として考えられる。
